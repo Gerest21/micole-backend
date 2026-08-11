@@ -17,6 +17,10 @@ app.use(express.json());
 
 // Rutas
 app.use('/api/auth', require('./src/routes/auth'));
+app.use('/api/students', require('./src/routes/students'));
+app.use('/api/teachers', require('./src/routes/teachers'));
+app.use('/api/grades', require('./src/routes/grades'));
+app.use('/api/attendance', require('./src/routes/attendance'));
 
 // Ruta de prueba
 app.get('/', (req, res) => {
