@@ -1,68 +1,62 @@
 const Attendance = require('../models/Attendance');
 
-// Obtener todos los registros de asistencia
-const getAll = async (req, res) => {
+exports.getAll = async (req, res) => {
   try {
-    const records = await Attendance.find().sort({ createdAt: -1 });
+    let filtro = {};
+
+    if (req.user.rol === 'estudiante' && req.user.studentId) {
+      filtro = { studentId: req.user.studentId };
+    } else if (req.user.rol === 'docente' && req.user.teacherId) {
+      const Teacher = require('../models/Teacher');
+      const Student = require('../models/Student');
+      const teacher = await Teacher.findById(req.user.teacherId);
+      if (teacher && teacher.grados && teacher.grados.length > 0) {
+        const students = await Student.find({ grado: { $in: teacher.grados } });
+        const studentIds = students.map((s) => s._id);
+        filtro = { studentId: { $in: studentIds } };
+      }
+    }
+
+    const records = await Attendance.find(filtro).sort({ createdAt: -1 });
     res.json(records);
   } catch (error) {
+    console.error('Error en getAll attendance:', error);
     res.status(500).json({ mensaje: 'Error al obtener asistencias', error: error.message });
   }
 };
 
-// Crear registro de asistencia
-const create = async (req, res) => {
+exports.create = async (req, res) => {
   try {
-    const { studentId, studentNombre, fecha, estado, observacion } = req.body;
+    console.log('Body recibido:', req.body);
+    console.log('Usuario:', req.user);
+    const existe = await Attendance.findOne({
+      studentId: req.body.studentId,
+      fecha: req.body.fecha
+    });
+    if (existe) return res.status(400).json({ mensaje: 'Ya existe un registro para ese estudiante en esa fecha' });
 
-    const existe = await Attendance.findOne({ studentId, fecha });
-    if (existe) {
-      return res.status(400).json({ mensaje: 'Ya existe un registro para ese estudiante en esa fecha' });
-    }
-
-    const record = await Attendance.create({ studentId, studentNombre, fecha, estado, observacion });
-    res.status(201).json(record);
+    const attendance = await Attendance.create(req.body);
+    res.status(201).json(attendance);
   } catch (error) {
-    res.status(500).json({ mensaje: 'Error al crear asistencia', error: error.message });
+    console.error('Error al crear asistencia:', error);
+    res.status(500).json({ mensaje: 'Error al registrar asistencia', error: error.message });
   }
 };
 
-// Actualizar registro de asistencia
-const update = async (req, res) => {
+exports.update = async (req, res) => {
   try {
-    const { id } = req.params;
-    const { studentId, studentNombre, fecha, estado, observacion } = req.body;
-
-    const record = await Attendance.findByIdAndUpdate(
-      id,
-      { studentId, studentNombre, fecha, estado, observacion },
-      { new: true }
-    );
-
-    if (!record) {
-      return res.status(404).json({ mensaje: 'Registro no encontrado' });
-    }
-
-    res.json(record);
+    const attendance = await Attendance.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    res.json(attendance);
   } catch (error) {
     res.status(500).json({ mensaje: 'Error al actualizar asistencia', error: error.message });
   }
 };
 
-// Eliminar registro de asistencia
-const remove = async (req, res) => {
+exports.remove = async (req, res) => {
   try {
-    const { id } = req.params;
-    const record = await Attendance.findByIdAndDelete(id);
-
-    if (!record) {
-      return res.status(404).json({ mensaje: 'Registro no encontrado' });
-    }
-
-    res.json({ mensaje: 'Registro eliminado correctamente' });
+    await Attendance.findByIdAndDelete(req.params.id);
+    res.json({ mensaje: 'Registro eliminado' });
   } catch (error) {
     res.status(500).json({ mensaje: 'Error al eliminar asistencia', error: error.message });
   }
 };
-
-module.exports = { getAll, create, update, remove };

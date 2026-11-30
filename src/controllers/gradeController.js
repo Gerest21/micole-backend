@@ -1,62 +1,56 @@
 const Grade = require('../models/Grade');
 
-// Obtener todas las notas
-const getAll = async (req, res) => {
+exports.getAll = async (req, res) => {
   try {
-    const grades = await Grade.find().sort({ createdAt: -1 });
+    let filtro = {};
+
+    if (req.user.rol === 'estudiante' && req.user.studentId) {
+      filtro = { studentId: req.user.studentId };
+    } else if (req.user.rol === 'docente' && req.user.teacherId) {
+      const Teacher = require('../models/Teacher');
+      const Student = require('../models/Student');
+      const teacher = await Teacher.findById(req.user.teacherId);
+      if (teacher && teacher.grados && teacher.grados.length > 0) {
+        const students = await Student.find({ grado: { $in: teacher.grados } });
+        const studentIds = students.map((s) => s._id);
+        filtro = { studentId: { $in: studentIds } };
+      }
+    }
+
+    const grades = await Grade.find(filtro).sort({ createdAt: -1 });
     res.json(grades);
   } catch (error) {
+    console.error('Error en getAll grades:', error);
     res.status(500).json({ mensaje: 'Error al obtener notas', error: error.message });
   }
 };
 
-// Crear nota
-const create = async (req, res) => {
+exports.create = async (req, res) => {
   try {
-    const { studentId, studentNombre, materia, periodo, nota, observacion } = req.body;
-    const grade = await Grade.create({ studentId, studentNombre, materia, periodo, nota, observacion });
+    console.log('Body recibido en grades:', req.body);
+    console.log('Usuario en grades:', req.user);
+    const grade = await Grade.create(req.body);
     res.status(201).json(grade);
   } catch (error) {
+    console.error('Error al crear nota:', error.message);
     res.status(500).json({ mensaje: 'Error al crear nota', error: error.message });
   }
 };
 
-// Actualizar nota
-const update = async (req, res) => {
+exports.update = async (req, res) => {
   try {
-    const { id } = req.params;
-    const { studentId, studentNombre, materia, periodo, nota, observacion } = req.body;
-
-    const grade = await Grade.findByIdAndUpdate(
-      id,
-      { studentId, studentNombre, materia, periodo, nota, observacion },
-      { new: true }
-    );
-
-    if (!grade) {
-      return res.status(404).json({ mensaje: 'Nota no encontrada' });
-    }
-
+    const grade = await Grade.findByIdAndUpdate(req.params.id, req.body, { new: true });
     res.json(grade);
   } catch (error) {
     res.status(500).json({ mensaje: 'Error al actualizar nota', error: error.message });
   }
 };
 
-// Eliminar nota
-const remove = async (req, res) => {
+exports.remove = async (req, res) => {
   try {
-    const { id } = req.params;
-    const grade = await Grade.findByIdAndDelete(id);
-
-    if (!grade) {
-      return res.status(404).json({ mensaje: 'Nota no encontrada' });
-    }
-
-    res.json({ mensaje: 'Nota eliminada correctamente' });
+    await Grade.findByIdAndDelete(req.params.id);
+    res.json({ mensaje: 'Nota eliminada' });
   } catch (error) {
     res.status(500).json({ mensaje: 'Error al eliminar nota', error: error.message });
   }
 };
-
-module.exports = { getAll, create, update, remove };

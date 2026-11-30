@@ -9,10 +9,7 @@ dotenv.config();
 const app = express();
 
 // Middlewares
-app.use(cors({
-  origin: 'http://localhost:5173',
-  credentials: true
-}));
+app.use(cors());
 app.use(express.json());
 
 // Rutas
@@ -32,10 +29,14 @@ mongoose
   .connect(process.env.MONGO_URI)
   .then(() => {
     console.log('✅ Conectado a MongoDB');
-    app.listen(process.env.PORT || 5000, () => {
-      console.log(`🚀 Servidor corriendo en puerto ${process.env.PORT || 5000}`);
-    });
+    if (process.env.NODE_ENV !== 'test') {
+      app.listen(process.env.PORT || 5000, () => {
+        console.log(`🚀 Servidor corriendo en puerto ${process.env.PORT || 5000}`);
+      });
+    }
   })
   .catch((err) => {
     console.error('❌ Error conectando a MongoDB:', err.message);
   });
+
+module.exports = app;

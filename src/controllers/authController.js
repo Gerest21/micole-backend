@@ -1,84 +1,49 @@
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
 
-// Genera un token JWT con el id y rol del usuario
-const generarToken = (id, rol) => {
-  return jwt.sign({ id, rol }, process.env.JWT_SECRET, { expiresIn: '8h' });
+const generarToken = (user) => {
+  return jwt.sign(
+    { id: user._id, rol: user.rol, studentId: user.studentId, teacherId: user.teacherId },
+    process.env.JWT_SECRET,
+    { expiresIn: '8h' }
+  );
 };
 
-// Registrar usuario nuevo
-const registrar = async (req, res) => {
+exports.registrar = async (req, res) => {
   try {
-    const { nombre, email, password, rol } = req.body;
-
-    // Verifica si el email ya existe
+    const { nombre, email, password, rol, studentId, teacherId } = req.body;
     const existe = await User.findOne({ email });
-    if (existe) {
-      return res.status(400).json({ mensaje: 'El email ya está registrado' });
-    }
+    if (existe) return res.status(400).json({ mensaje: 'El correo ya está registrado' });
 
-    const usuario = await User.create({ nombre, email, password, rol });
-
-    res.status(201).json({
-      mensaje: 'Usuario creado correctamente',
-      usuario: {
-        id: usuario._id,
-        nombre: usuario.nombre,
-        email: usuario.email,
-        rol: usuario.rol,
-      },
-      token: generarToken(usuario._id, usuario.rol),
-    });
+    const user = await User.create({ nombre, email, password, rol, studentId: studentId || null, teacherId: teacherId || null });
+    const token = generarToken(user);
+    res.status(201).json({ token, rol: user.rol, nombre: user.nombre, studentId: user.studentId, teacherId: user.teacherId });
   } catch (error) {
-    res.status(500).json({ mensaje: 'Error al registrar usuario', error: error.message });
+    res.status(500).json({ mensaje: 'Error al registrar', error: error.message });
   }
 };
 
-// Iniciar sesión
-const login = async (req, res) => {
+exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
+    const user = await User.findOne({ email });
+    if (!user) return res.status(400).json({ mensaje: 'Credenciales inválidas' });
 
-    // Busca el usuario por email
-    const usuario = await User.findOne({ email });
-    if (!usuario) {
-      return res.status(401).json({ mensaje: 'Email o contraseña incorrectos' });
-    }
+    const valido = await user.compararPassword(password);
+    if (!valido) return res.status(400).json({ mensaje: 'Credenciales inválidas' });
 
-    // Verifica si el usuario está activo
-    if (!usuario.activo) {
-      return res.status(401).json({ mensaje: 'Usuario inactivo, contacta al administrador' });
-    }
-
-    // Compara la contraseña
-    const passwordCorrecta = await usuario.compararPassword(password);
-    if (!passwordCorrecta) {
-      return res.status(401).json({ mensaje: 'Email o contraseña incorrectos' });
-    }
-
-    res.json({
-      mensaje: 'Login exitoso',
-      usuario: {
-        id: usuario._id,
-        nombre: usuario.nombre,
-        email: usuario.email,
-        rol: usuario.rol,
-      },
-      token: generarToken(usuario._id, usuario.rol),
-    });
+    const token = generarToken(user);
+    res.json({ token, rol: user.rol, nombre: user.nombre, studentId: user.studentId, teacherId: user.teacherId });
   } catch (error) {
     res.status(500).json({ mensaje: 'Error al iniciar sesión', error: error.message });
   }
 };
 
-// Obtener perfil del usuario autenticado
-const perfil = async (req, res) => {
+exports.perfil = async (req, res) => {
   try {
-    const usuario = await User.findById(req.usuario.id).select('-password');
-    res.json(usuario);
+    const user = await User.findById(req.user.id).select('-password');
+    res.json(user);
   } catch (error) {
-    res.status(500).json({ mensaje: 'Error al obtener perfil', error: error.message });
+    res.status(500).json({ mensaje: 'Error al obtener perfil' });
   }
 };
-
-module.exports = { registrar, login, perfil };

@@ -10,7 +10,7 @@ const proteger = (req, res, next) => {
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.usuario = decoded;
+    req.user = decoded;
     next();
   } catch (error) {
     res.status(401).json({ mensaje: 'Token inválido o expirado' });
@@ -20,10 +20,10 @@ const proteger = (req, res, next) => {
 // Verifica que el usuario tenga el rol requerido
 const autorizar = (...roles) => {
   return (req, res, next) => {
-    if (!roles.includes(req.usuario.rol)) {
-      return res.status(403).json({
-        mensaje: `El rol ${req.usuario.rol} no tiene permiso para realizar esta acción`,
-      });
+  if (!roles.includes(req.user.rol)) {
+  return res.status(403).json({
+    mensaje: `El rol ${req.user.rol} no tiene permiso para realizar esta acción`,
+  });
     }
     next();
   };

@@ -17,9 +17,9 @@ const teacherSchema = new mongoose.Schema(
       type: String,
       required: [true, 'La materia es obligatoria'],
     },
-    grado: {
-      type: String,
-      required: [true, 'El grado es obligatorio'],
+    grados: {
+      type: [String],
+      default: [],
     },
     correo: {
       type: String,
